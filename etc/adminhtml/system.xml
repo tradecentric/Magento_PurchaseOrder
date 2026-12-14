@@ -74,6 +74,12 @@
                     <label>Successful Order Status</label>
                     <source_model>Magento\Sales\Model\Config\Source\Order\Status</source_model>
                 </field>
+
+                <field id="customer_source" translate="label comment" type="select" sortOrder="80" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Customer Source</label>
+                    <comment>Which customer account the order is placed on. PO Contact Email: the account with the order request's contact email. PunchOut Cart Customer: the account already on the PunchOut cart, or a guest order when the cart has none. When the two differ, a warning is written to system.log.</comment>
+                    <source_model>Punchout2Go\PurchaseOrder\Model\Config\Source\CustomerSource</source_model>
+                </field>
             </group>
             <group id="default_billing_address" translate="label" type="text" sortOrder="80" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Default Billing Address</label>

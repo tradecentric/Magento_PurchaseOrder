@@ -8,6 +8,7 @@ use Magento\Framework\App\Helper\Context;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Framework\Serialize\Serializer\Json;
+use Punchout2Go\PurchaseOrder\Model\Config\Source\CustomerSource;
 
 /**
  * @package Punchout2Go\PurchaseOrder\Helper
@@ -25,6 +26,7 @@ class Data extends AbstractHelper
     const XML_PATH_APPLY_TAXES = "punchout2go_purchaseorder/orders/apply_provided_tax";
     const XML_PATH_NOTIFY_CUSTOMER = "punchout2go_purchaseorder/orders/notify_customer";
     const XML_PATH_ORDER_SUCCESS_STATUS = "punchout2go_purchaseorder/orders/successful_order_status";
+    const XML_PATH_CUSTOMER_SOURCE = "punchout2go_purchaseorder/orders/customer_source";
     const XML_PATH_IS_LOGGING = "punchout2go_purchaseorder/system/logging";
 
     const SUPPLIER_ID_PATTERN = '/^([^\/]+)\/([^\/]+)$/';
@@ -236,6 +238,20 @@ class Data extends AbstractHelper
             ScopeInterface::SCOPE_STORE,
             $storeId
         );
+    }
+
+    /**
+     * @param null $storeId
+     * @return string one of the CustomerSource values; the PO contact email when unset
+     */
+    public function getCustomerSource($storeId = null): string
+    {
+        $value = (string) $this->scopeConfig->getValue(
+            static::XML_PATH_CUSTOMER_SOURCE,
+            ScopeInterface::SCOPE_STORE,
+            $storeId
+        );
+        return $value === CustomerSource::CART_CUSTOMER ? CustomerSource::CART_CUSTOMER : CustomerSource::CONTACT_EMAIL;
     }
 
     /**
