@@ -49,16 +49,8 @@ class PuchoutApiKeyValidator extends \Magento\Framework\Validator\AbstractValida
     {
         $this->_clearMessages();
 
-        $configuredKey = $this->helper->getApiKey($storeId);
-        $requestKey = is_string($apiKey) ? base64_decode($apiKey, true) : false;
-
-        if ($configuredKey === '') {
-            $reason = 'no API key is configured for this store view, or it cannot be decrypted';
-        } elseif ($requestKey === false) {
-            $reason = 'the request API key is not valid base64';
-        } elseif (!hash_equals($configuredKey, $requestKey)) {
-            $reason = 'the request API key does not match';
-        } else {
+        $reason = $this->findRefusalReason($apiKey, $storeId);
+        if ($reason === null) {
             return true;
         }
 
@@ -67,5 +59,27 @@ class PuchoutApiKeyValidator extends \Magento\Framework\Validator\AbstractValida
         }
         $this->_addMessages([self::AUTHENTICATION_FAILED]);
         return false;
+    }
+
+    /**
+     * The configured key is checked first, so hash_equals() never compares two empty strings.
+     *
+     * @param mixed $apiKey
+     * @param null $storeId
+     * @return string|null why the request is refused, or null when its key matches
+     */
+    private function findRefusalReason($apiKey, $storeId): ?string
+    {
+        $configuredKey = $this->helper->getApiKey($storeId);
+        if ($configuredKey === '') {
+            return 'no API key is configured for this store view, or it cannot be decrypted';
+        }
+
+        $requestKey = is_string($apiKey) ? base64_decode($apiKey, true) : false;
+        if ($requestKey === false) {
+            return 'the request API key is not valid base64';
+        }
+
+        return hash_equals($configuredKey, $requestKey) ? null : 'the request API key does not match';
     }
 }

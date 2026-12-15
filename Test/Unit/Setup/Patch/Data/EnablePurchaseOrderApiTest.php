@@ -141,23 +141,18 @@ class EnablePurchaseOrderApiTest extends TestCase
         $this->config->method('getValue')->willReturnCallback(
             function ($path, $scope, $scopeId) use ($set, $storeWebsite) {
                 $this->assertSame(Data::XML_PATH_API_KEY, $path);
-                $default = $set['default'] ?? null;
-                if ($scope === 'default') {
-                    return $default;
+                $this->assertContains($scope, ['default', 'websites', 'stores']);
+                $websites = $set['websites'] ?? [];
+                $stores = $set['stores'] ?? [];
+
+                if ($scope === 'stores' && array_key_exists($scopeId, $stores)) {
+                    return $stores[$scopeId];
                 }
-                if ($scope === 'websites') {
-                    return array_key_exists($scopeId, $set['websites'] ?? [])
-                        ? $set['websites'][$scopeId]
-                        : $default;
+                $websiteId = $scope === 'stores' ? $storeWebsite[$scopeId] : $scopeId;
+                if ($scope !== 'default' && array_key_exists($websiteId, $websites)) {
+                    return $websites[$websiteId];
                 }
-                $this->assertSame('stores', $scope);
-                if (array_key_exists($scopeId, $set['stores'] ?? [])) {
-                    return $set['stores'][$scopeId];
-                }
-                $websiteId = $storeWebsite[$scopeId];
-                return array_key_exists($websiteId, $set['websites'] ?? [])
-                    ? $set['websites'][$websiteId]
-                    : $default;
+                return $set['default'] ?? null;
             }
         );
     }

@@ -63,28 +63,35 @@ class SharedSecretValidator implements PunchoutValidatorInterface, StoreAwareInt
     public function validate(PunchoutValidatorContainerInterface $container): ValidationResult
     {
         $mode = $this->helper->getSharedSecretMode($this->storeId);
-        if ($mode === SharedSecretMode::OFF) {
-            return $this->resultFactory->create(['errors' => []]);
+        $reason = $mode === SharedSecretMode::OFF ? null : $this->findMismatch($container);
+
+        if ($reason !== null && $mode === SharedSecretMode::ENFORCE) {
+            $this->logger->error('Purchase order refused: ' . $reason . '.');
+            return $this->resultFactory->create([
+                'errors' => [__(PuchoutApiKeyValidator::AUTHENTICATION_FAILED)]
+            ]);
         }
 
+        if ($reason !== null) {
+            $this->logger->error('Purchase order accepted in shared secret warn mode, but ' . $reason . '.');
+        }
+        return $this->resultFactory->create(['errors' => []]);
+    }
+
+    /**
+     * @param PunchoutValidatorContainerInterface $container
+     * @return string|null why the request's shared secret is not accepted, or null when it matches
+     */
+    private function findMismatch(PunchoutValidatorContainerInterface $container): ?string
+    {
         $configuredSecret = $this->helper->getSharedSecret($this->storeId);
         if ($configuredSecret === '') {
-            $reason = 'no shared secret is configured for this store view, or it cannot be decrypted';
-        } elseif (!hash_equals($configuredSecret, $container->getSharedSecret())) {
-            $reason = 'the request shared secret does not match';
-        } else {
-            return $this->resultFactory->create(['errors' => []]);
+            return 'no shared secret is configured for this store view, or it cannot be decrypted';
         }
-
-        if ($mode === SharedSecretMode::WARN) {
-            $this->logger->error('Purchase order accepted in shared secret warn mode, but ' . $reason . '.');
-            return $this->resultFactory->create(['errors' => []]);
+        if (!hash_equals($configuredSecret, $container->getSharedSecret())) {
+            return 'the request shared secret does not match';
         }
-
-        $this->logger->error('Purchase order refused: ' . $reason . '.');
-        return $this->resultFactory->create([
-            'errors' => [__(PuchoutApiKeyValidator::AUTHENTICATION_FAILED)]
-        ]);
+        return null;
     }
 
     /**
