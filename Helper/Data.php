@@ -9,6 +9,7 @@ use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Framework\Serialize\Serializer\Json;
 use Punchout2Go\PurchaseOrder\Model\Config\Source\CustomerSource;
+use Punchout2Go\PurchaseOrder\Model\Config\Source\SharedSecretMode;
 
 /**
  * @package Punchout2Go\PurchaseOrder\Helper
@@ -16,6 +17,9 @@ use Punchout2Go\PurchaseOrder\Model\Config\Source\CustomerSource;
 class Data extends AbstractHelper
 {
     const XML_PATH_API_KEY = 'punchout2go_purchaseorder/authentication/api_key';
+    const XML_PATH_ENABLED = 'punchout2go_purchaseorder/authentication/enabled';
+    const XML_PATH_SHARED_SECRET = 'punchout2go_purchaseorder/authentication/shared_secret';
+    const XML_PATH_SHARED_SECRET_MODE = 'punchout2go_purchaseorder/authentication/shared_secret_mode';
     const XML_PATH_ALLOW_REORDER = "punchout2go_purchaseorder/orders/allow_reorder";
     const XML_PATH_CHECK_AVAILABILITY = "punchout2go_purchaseorder/orders/check_availability";
     const XML_PATH_IS_ALLOW_QTY_EDIT = "punchout2go_purchaseorder/orders/allow_qty_edits";
@@ -61,17 +65,79 @@ class Data extends AbstractHelper
      * does not decrypt automatically - that only happens when the backend model itself is loaded (e.g. the admin
      * config form) - so the ciphertext read here has to be decrypted explicitly.
      *
+     * Returns an empty string when no key is set or the stored value cannot be decrypted; callers must treat
+     * an empty key as "not configured" and refuse the request.
+     *
      * @param null $storeId
-     * @return mixed|string
+     * @return string
      */
     public function getApiKey($storeId = null): string
     {
-        $value = (string) $this->scopeConfig->getValue(
-            static::XML_PATH_API_KEY,
+        return $this->getDecryptedValue(static::XML_PATH_API_KEY, $storeId);
+    }
+
+    /**
+     * Whether this store view accepts purchase orders at all.
+     *
+     * @param null $storeId
+     * @return bool
+     */
+    public function isEnabled($storeId = null): bool
+    {
+        return $this->scopeConfig->isSetFlag(
+            static::XML_PATH_ENABLED,
             ScopeInterface::SCOPE_STORE,
             $storeId
         );
-        return strlen($value) ? $this->encryptor->decrypt($value) : '';
+    }
+
+    /**
+     * Same storage and empty-string behaviour as getApiKey().
+     *
+     * @param null $storeId
+     * @return string
+     */
+    public function getSharedSecret($storeId = null): string
+    {
+        return $this->getDecryptedValue(static::XML_PATH_SHARED_SECRET, $storeId);
+    }
+
+    /**
+     * @param null $storeId
+     * @return string one of the SharedSecretMode constants; an unknown value counts as "off", the default
+     */
+    public function getSharedSecretMode($storeId = null): string
+    {
+        $mode = (string) $this->scopeConfig->getValue(
+            static::XML_PATH_SHARED_SECRET_MODE,
+            ScopeInterface::SCOPE_STORE,
+            $storeId
+        );
+        return in_array($mode, [SharedSecretMode::WARN, SharedSecretMode::ENFORCE], true)
+            ? $mode
+            : SharedSecretMode::OFF;
+    }
+
+    /**
+     * Values saved through the Encrypted config backend model (type="obscure") are not decrypted by
+     * ScopeConfigInterface::getValue(), so they are decrypted here. A value that cannot be decrypted (unsupported
+     * format, unknown key version) comes back as an empty string.
+     *
+     * @param string $path
+     * @param null $storeId
+     * @return string
+     */
+    private function getDecryptedValue(string $path, $storeId = null): string
+    {
+        $value = (string) $this->scopeConfig->getValue($path, ScopeInterface::SCOPE_STORE, $storeId);
+        if (!strlen($value)) {
+            return '';
+        }
+        try {
+            return (string) $this->encryptor->decrypt($value);
+        } catch (\Throwable $e) {
+            return '';
+        }
     }
 
     /**

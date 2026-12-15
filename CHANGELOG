@@ -1,8 +1,12 @@
 TradeCentric - Purchase Order
 ===========
 ### 3.1.0 (unreleased)
+* CN-1643: Purchase orders are refused for a store view that has no API key, or whose key cannot be decrypted. The request key is decoded as strict base64 and compared in constant time, and every authentication failure returns the same generic error.
+* CN-1643: New Enabled setting (Stores > Configuration > TradeCentric > Purchase Order > Authentication), off by default. On upgrade it is switched on at each scope where an API key is set (default, website or store view, including a key set in app/etc/env.php or app/etc/config.php), so every store view that has a key keeps receiving purchase orders.
+* CN-1643: New Shared Secret Check setting: Off (default), Warn (log a missing or different shared secret and accept the order) or Enforce (refuse the order).
 * CN-1645: New Order Defaults setting, Customer Source, chooses the customer account a purchase order is placed on: PO Contact Email (the default, unchanged behaviour) or PunchOut Cart Customer (the account on the PunchOut cart, or a guest order when it has none)
-* A warning is written to system.log when the PO contact email and the PunchOut cart point to different customers; it holds no customer details
+* CN-1645: A warning is written to system.log when the PO contact email and the PunchOut cart point to different customers; it holds no customer details
+* IMPORTANT: `bin/magento setup:upgrade` is required after updating to this version. Until it runs, Enabled stays off and every purchase order is refused.
 
 ### 3.0.18 (2026-09-14)
 * CN-1417: Encrypt api_key and shared_secret authentication config fields (previously stored in plaintext); adds a migration to encrypt existing values on upgrade
