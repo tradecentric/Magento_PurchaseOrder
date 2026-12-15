@@ -1,6 +1,6 @@
 TradeCentric - Purchase Order
 ===========
-### 3.1.0 (2026-12-14)
+### 3.1.0 (unreleased)
 * CN-1645: New Order Defaults setting, Customer Source, chooses the customer account a purchase order is placed on: PO Contact Email (the default, unchanged behaviour) or PunchOut Cart Customer (the account on the PunchOut cart, or a guest order when it has none)
 * A warning is written to system.log when the PO contact email and the PunchOut cart point to different customers; it holds no customer details
 

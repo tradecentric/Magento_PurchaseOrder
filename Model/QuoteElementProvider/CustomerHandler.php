@@ -5,6 +5,7 @@ namespace Punchout2Go\PurchaseOrder\Model\QuoteElementProvider;
 
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterface;
+use Magento\Framework\App\ObjectManager;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Quote\Api\CartRepositoryInterface;
@@ -44,20 +45,20 @@ class CustomerHandler implements QuoteElementHandlerInterface
 
     /**
      * @param CustomerRepositoryInterface $customerRepository
-     * @param CartRepositoryInterface $cartRepository
-     * @param Data $helper
-     * @param LoggerInterface $logger
+     * @param CartRepositoryInterface|null $cartRepository
+     * @param Data|null $helper
+     * @param LoggerInterface|null $logger
      */
     public function __construct(
         CustomerRepositoryInterface $customerRepository,
-        CartRepositoryInterface $cartRepository,
-        Data $helper,
-        LoggerInterface $logger
+        ?CartRepositoryInterface $cartRepository = null,
+        ?Data $helper = null,
+        ?LoggerInterface $logger = null
     ) {
         $this->customerRepository = $customerRepository;
-        $this->cartRepository = $cartRepository;
-        $this->helper = $helper;
-        $this->logger = $logger;
+        $this->cartRepository = $cartRepository ?? ObjectManager::getInstance()->get(CartRepositoryInterface::class);
+        $this->helper = $helper ?? ObjectManager::getInstance()->get(Data::class);
+        $this->logger = $logger ?? ObjectManager::getInstance()->get(LoggerInterface::class);
     }
 
     /**
