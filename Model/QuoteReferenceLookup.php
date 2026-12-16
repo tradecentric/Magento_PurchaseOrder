@@ -85,17 +85,17 @@ class QuoteReferenceLookup
 
     /**
      * @param int[] $quoteItemIds
-     * @return array<int, array{quote_id: int, sku: string}> by quote item id, for the items that exist
+     * @return array<int, int> the quote id of each item, by quote item id, for the items that exist
      */
-    public function getQuoteItems(array $quoteItemIds): array
+    public function getItemQuoteIds(array $quoteItemIds): array
     {
         $connection = $this->resource->getConnection('checkout');
         $select = $connection->select()
-            ->from($this->resource->getTableName('quote_item', 'checkout'), ['item_id', 'quote_id', 'sku'])
+            ->from($this->resource->getTableName('quote_item', 'checkout'), ['item_id', 'quote_id'])
             ->where('item_id IN (?)', $quoteItemIds);
         $result = [];
         foreach ($connection->fetchAll($select) as $row) {
-            $result[(int) $row['item_id']] = ['quote_id' => (int) $row['quote_id'], 'sku' => (string) $row['sku']];
+            $result[(int) $row['item_id']] = (int) $row['quote_id'];
         }
         return $result;
     }

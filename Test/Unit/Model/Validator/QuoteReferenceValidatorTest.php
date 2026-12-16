@@ -14,9 +14,6 @@ use Punchout2Go\PurchaseOrder\Api\HeaderInterface;
 use Punchout2Go\PurchaseOrder\Api\PunchoutData\QuoteItemInterface;
 use Punchout2Go\PurchaseOrder\Api\Validator\PunchoutValidatorContainerInterface;
 use Punchout2Go\PurchaseOrder\Helper\Data;
-use Punchout2Go\PurchaseOrder\Model\Config\Source\BuyerCheckMode;
-use Punchout2Go\PurchaseOrder\Model\Config\Source\CartContentsCheckMode;
-use Punchout2Go\PurchaseOrder\Model\Config\Source\QuoteReferenceCheckMode;
 use Punchout2Go\PurchaseOrder\Model\PunchoutBuyerMatcher;
 use Punchout2Go\PurchaseOrder\Model\QuoteReferenceLookup;
 use Punchout2Go\PurchaseOrder\Model\Validator\QuoteReferenceValidator;
@@ -24,8 +21,8 @@ use Punchout2Go\PurchaseOrder\Model\Validator\QuoteReferenceValidator;
 /**
  * Layout used below, unless a test says otherwise: quotes 100 and 101 are PunchOut carts of store view 1 (website 1;
  * store view 2 is also in website 1, store view 3 in website 2), no line was ordered, both carts were created by buyer
- * AN0100, and the purchase order comes from AN0100. Line n of quote Q names quote item Q * 10 + n, whose SKU is
- * "SKU-{item id}", and sends that SKU as its part number.
+ * AN0100, and the purchase order comes from AN0100. Line n of quote Q names quote item Q * 10 + n, which belongs to
+ * quote Q.
  */
 class QuoteReferenceValidatorTest extends TestCase
 {
@@ -47,19 +44,9 @@ class QuoteReferenceValidatorTest extends TestCase
     private $orderFromIdentity = 'AN0100';
 
     /**
-     * @var string
+     * @var array<int, int> quote id by quote item id
      */
-    private $buyerMode = BuyerCheckMode::ENFORCE;
-
-    /**
-     * @var string
-     */
-    private $contentsMode = CartContentsCheckMode::ENFORCE;
-
-    /**
-     * @var array<int, array{quote_id: int, sku: string}> by quote item id
-     */
-    private $quoteItems = [];
+    private $itemQuotes = [];
 
     /**
      * @var int[] quote item ids already ordered
@@ -67,9 +54,9 @@ class QuoteReferenceValidatorTest extends TestCase
     private $ordered = [];
 
     /**
-     * @var string
+     * @var array<int, int[]> the quote item ids of each ordered-lines lookup
      */
-    private $mode = QuoteReferenceCheckMode::ENFORCE;
+    private $orderedLookups = [];
 
     /**
      * @var bool|int[] true, or the store views where Allow Reorder is on
@@ -98,27 +85,18 @@ class QuoteReferenceValidatorTest extends TestCase
         });
         foreach ([100, 101] as $quoteId) {
             for ($n = 1; $n <= 3; $n++) {
-                $itemId = $quoteId * 10 + $n;
-                $this->quoteItems[$itemId] = ['quote_id' => $quoteId, 'sku' => 'SKU-' . $itemId];
+                $this->itemQuotes[$quoteId * 10 + $n] = $quoteId;
             }
         }
-        $lookup->method('getQuoteItems')->willReturnCallback(function (array $ids) {
-            return array_intersect_key($this->quoteItems, array_flip($ids));
+        $lookup->method('getItemQuoteIds')->willReturnCallback(function (array $ids) {
+            return array_intersect_key($this->itemQuotes, array_flip($ids));
         });
         $lookup->method('getOrderedQuoteItemIds')->willReturnCallback(function (array $ids) {
+            $this->orderedLookups[] = $ids;
             return array_values(array_intersect($this->ordered, $ids));
         });
 
         $helper = $this->createMock(Data::class);
-        $helper->method('getQuoteReferenceCheckMode')->with(self::STORE_ID)->willReturnCallback(function () {
-            return $this->mode;
-        });
-        $helper->method('getCartContentsCheckMode')->with(self::STORE_ID)->willReturnCallback(function () {
-            return $this->contentsMode;
-        });
-        $helper->method('getBuyerCheckMode')->with(self::STORE_ID)->willReturnCallback(function () {
-            return $this->buyerMode;
-        });
         $helper->method('isAllowedReorder')->willReturnCallback(function ($storeId) {
             return $this->allowReorder === true || in_array($storeId, (array) $this->allowReorder, true);
         });
@@ -242,19 +220,6 @@ class QuoteReferenceValidatorTest extends TestCase
         $this->assertSame([QuoteReferenceValidator::REFUSED], $this->validateItems([]));
     }
 
-    public function testWarnModeLogsAndAccepts(): void
-    {
-        $this->mode = QuoteReferenceCheckMode::WARN;
-        $this->createParams = [];
-        $this->logger->expects($this->never())->method('error');
-        $this->logger->expects($this->once())->method('warning')->with(
-            $this->anything(),
-            ['reason' => 'quote_not_created_by_punchout', 'quote_id' => 100, 'store_id' => self::STORE_ID]
-        );
-
-        $this->assertSame([], $this->validate([100]));
-    }
-
     public function testTheRefusalMessageNamesNoQuote(): void
     {
         unset($this->quoteStores[100]);
@@ -283,30 +248,6 @@ class QuoteReferenceValidatorTest extends TestCase
         $this->createParams[101] = self::createParams('AN0200');
 
         $this->assertSame([QuoteReferenceValidator::REFUSED], $this->validate([100, 101]));
-    }
-
-    public function testBuyerCheckWarnModeLogsAndAccepts(): void
-    {
-        $this->buyerMode = BuyerCheckMode::WARN;
-        $this->orderFromIdentity = 'AN0200';
-        $this->logger->expects($this->never())->method('error');
-        $this->logger->expects($this->once())->method('warning')->with(
-            $this->anything(),
-            $this->callback(function (array $context) {
-                return $context['reason'] === 'buyer_mismatch' && $context['quote_id'] === 100;
-            })
-        );
-
-        $this->assertSame([], $this->validate([100]));
-    }
-
-    public function testBuyerCheckOffDoesNotCompare(): void
-    {
-        $this->buyerMode = BuyerCheckMode::OFF;
-        $this->orderFromIdentity = 'AN0200';
-        $this->logger->expects($this->never())->method($this->anything());
-
-        $this->assertSame([], $this->validate([100]));
     }
 
     public function testACartWithoutABuyerIdentityIsAcceptedAndLogged(): void
@@ -358,45 +299,20 @@ class QuoteReferenceValidatorTest extends TestCase
         $this->assertSame([QuoteReferenceValidator::REFUSED], $this->validate([100]));
     }
 
-    public function testCartCheckWarnModeStillRunsTheBuyerCheck(): void
-    {
-        // One line names a missing quote, the other another buyer's cart.
-        $this->mode = QuoteReferenceCheckMode::WARN;
-        $this->createParams[100] = self::createParams('AN0200');
-        $this->logger->expects($this->once())->method('warning')->with(
-            $this->anything(),
-            $this->callback(function (array $context) {
-                return $context['reason'] === 'quote_not_found';
-            })
-        );
-        $this->logger->expects($this->once())->method('error')->with(
-            $this->anything(),
-            $this->callback(function (array $context) {
-                return $context['reason'] === 'buyer_mismatch' && $context['quote_id'] === 100;
-            })
-        );
-
-        $this->assertSame([QuoteReferenceValidator::REFUSED], $this->validate([999, 100]));
-    }
-
-    public static function contentsRefusalProvider(): array
+    public static function lineNotInCartProvider(): array
     {
         return [
             'a line names an item of another cart' => [[[100, 1001], [100, 1011]], 'line_not_in_cart'],
             'a line names an item that does not exist' => [[[100, 1001], [100, 1009]], 'line_not_in_cart'],
-            'no line sends the SKU of its item' => [
-                [[100, 1001, 'GUESSED'], [100, 1002, 'SKU-1001']],
-                'no_line_matches_cart_sku',
-            ],
         ];
     }
 
     /**
-     * @dataProvider contentsRefusalProvider
+     * @dataProvider lineNotInCartProvider
      * @param array $lines
      * @param string $reason
      */
-    public function testRefusesLinesThatDoNotMatchTheCart(array $lines, string $reason): void
+    public function testRefusesALineWhoseItemIsNotInItsCart(array $lines, string $reason): void
     {
         $this->logger->expects($this->once())->method('error')->with(
             $this->anything(),
@@ -406,65 +322,61 @@ class QuoteReferenceValidatorTest extends TestCase
         $this->assertSame([QuoteReferenceValidator::REFUSED], $this->validateLines($lines));
     }
 
-    public function testAcceptsACustomOptionLineWithItsOwnSku(): void
+    public function testAcceptsACustomOptionLine(): void
     {
-        // Magento_PunchOut sends a custom option as its own line: the item's reference, the option's SKU.
-        $this->assertSame([], $this->validateLines([[100, 1001], [100, 1001, 'OPTION-RED'], [101, 1011]]));
+        // Magento_PunchOut sends a custom option as its own line, with the item's reference.
+        $this->assertSame([], $this->validateLines([[100, 1001], [100, 1001], [101, 1011]]));
     }
 
-    public function testComparesSkusWithoutRegardToCaseOrSpaces(): void
+    public function testALineNotInTheCartIsCheckedBeforeTheBuyer(): void
     {
-        $this->assertSame([], $this->validateLines([[100, 1001, ' sku-1001 ']]));
-    }
-
-    public function testCartContentsWarnModeLogsAndAccepts(): void
-    {
-        $this->contentsMode = CartContentsCheckMode::WARN;
-        $this->logger->expects($this->never())->method('error');
-        $this->logger->expects($this->once())->method('warning')->with(
+        $this->orderFromIdentity = 'AN0200';
+        $this->logger->expects($this->once())->method('error')->with(
             $this->anything(),
             ['reason' => 'line_not_in_cart', 'quote_id' => 100, 'store_id' => self::STORE_ID]
         );
 
-        $this->assertSame([], $this->validateLines([[100, 1011]]));
+        $this->assertSame([QuoteReferenceValidator::REFUSED], $this->validateLines([[100, 1011]]));
     }
 
-    public function testCartContentsOffDoesNotCheck(): void
+    public static function malformedLineProvider(): array
     {
-        $this->contentsMode = CartContentsCheckMode::OFF;
-        $this->logger->expects($this->never())->method($this->anything());
-
-        $this->assertSame([], $this->validateLines([[100, 1011]]));
+        return [
+            'no quote id' => [[[100, 1001], [-1, 5]]],
+            'no quote item id' => [[[100, 1001], [100, 0]]],
+        ];
     }
 
-    public function testAMalformedLineInCartCheckWarnModeDoesNotSwitchOffTheBuyerCheck(): void
-    {
-        $this->mode = QuoteReferenceCheckMode::WARN;
-        $this->createParams[100] = self::createParams('AN0200');
-        $this->logger->expects($this->once())->method('warning')->with(
-            $this->anything(),
-            $this->callback(function (array $context) {
-                return $context['reason'] === 'malformed_line_reference';
-            })
-        );
-        $this->logger->expects($this->once())->method('error')->with(
-            $this->anything(),
-            $this->callback(function (array $context) {
-                return $context['reason'] === 'buyer_mismatch' && $context['quote_id'] === 100;
-            })
-        );
-
-        $this->assertSame([QuoteReferenceValidator::REFUSED], $this->validateLines([[100, 1001], [0, 0]]));
-    }
-
-    public function testAMalformedLineIsRefusedInCartCheckEnforceMode(): void
+    /**
+     * @dataProvider malformedLineProvider
+     * @param array $lines
+     */
+    public function testRefusesWhenAnyLineHasNoReadableReference(array $lines): void
     {
         $this->logger->expects($this->once())->method('error')->with(
             $this->anything(),
             ['reason' => 'malformed_line_reference', 'store_id' => self::STORE_ID]
         );
 
-        $this->assertSame([QuoteReferenceValidator::REFUSED], $this->validateLines([[100, 1001], [-1, 5]]));
+        $this->assertSame([QuoteReferenceValidator::REFUSED], $this->validateLines($lines));
+    }
+
+    public function testOrderedLinesAreNotLookedUpWhenAllowReorderIsOnForEveryCart(): void
+    {
+        $this->allowReorder = true;
+
+        $this->assertSame([], $this->validate([100, 101]));
+        $this->assertSame([], $this->orderedLookups);
+    }
+
+    public function testOnlyTheLinesOfCartsWithoutAllowReorderAreLookedUp(): void
+    {
+        $this->quoteStores[101] = 2;
+        $this->allowReorder = [2];
+        $this->ordered = [1011];
+
+        $this->assertSame([], $this->validate([100, 101]));
+        $this->assertSame([[1001]], $this->orderedLookups);
     }
 
     public function testAllowReorderIsReadForTheCartsStoreView(): void
@@ -525,7 +437,7 @@ class QuoteReferenceValidatorTest extends TestCase
     }
 
     /**
-     * @param array $lines [quote id, quote item id, part number (default: the item's SKU)] per line
+     * @param array $lines [quote id, quote item id] per line
      * @return string[]
      */
     private function validateLines(array $lines): array
@@ -535,7 +447,6 @@ class QuoteReferenceValidatorTest extends TestCase
             $item = $this->createMock(QuoteItemInterface::class);
             $item->method('getMagentoQuoteId')->willReturn($line[0]);
             $item->method('getMagentoItemId')->willReturn($line[1]);
-            $item->method('getSupplierId')->willReturn($line[2] ?? 'SKU-' . $line[1]);
             $items[] = $item;
         }
         return $this->validateItems($items);

@@ -8,9 +8,6 @@
                 <to_identity>1001</to_identity>
                 <shared_secret></shared_secret>
                 <shared_secret_mode>off</shared_secret_mode>
-                <quote_reference_check>enforce</quote_reference_check>
-                <buyer_check>warn</buyer_check>
-                <cart_contents_check>warn</cart_contents_check>
             </authentication>
             <orders>
                 <allow_qty_edits>1</allow_qty_edits>

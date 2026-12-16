@@ -89,13 +89,13 @@ class QuoteReferenceLookupTest extends TestCase
         $this->assertSame([10 => 1, 11 => 2], $this->lookup->getQuoteStoreIds([10, 11, 12]));
     }
 
-    public function testGetQuoteItems(): void
+    public function testGetItemQuoteIds(): void
     {
         $this->connection->method('fetchAll')->willReturn([
-            ['item_id' => '7', 'quote_id' => '10', 'sku' => 'A'],
+            ['item_id' => '7', 'quote_id' => '10'],
         ]);
 
-        $this->assertSame([7 => ['quote_id' => 10, 'sku' => 'A']], $this->lookup->getQuoteItems([7, 8]));
+        $this->assertSame([7 => 10], $this->lookup->getItemQuoteIds([7, 8]));
         $this->assertSame(['checkout'], $this->connectionNames);
     }
 

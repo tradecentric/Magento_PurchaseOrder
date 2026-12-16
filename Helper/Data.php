@@ -8,9 +8,6 @@ use Magento\Framework\App\Helper\Context;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Framework\Serialize\Serializer\Json;
-use Punchout2Go\PurchaseOrder\Model\Config\Source\BuyerCheckMode;
-use Punchout2Go\PurchaseOrder\Model\Config\Source\CartContentsCheckMode;
-use Punchout2Go\PurchaseOrder\Model\Config\Source\QuoteReferenceCheckMode;
 use Punchout2Go\PurchaseOrder\Model\Config\Source\SharedSecretMode;
 
 /**
@@ -20,9 +17,6 @@ class Data extends AbstractHelper
 {
     const XML_PATH_API_KEY = 'punchout2go_purchaseorder/authentication/api_key';
     const XML_PATH_ENABLED = 'punchout2go_purchaseorder/authentication/enabled';
-    const XML_PATH_QUOTE_REFERENCE_CHECK = 'punchout2go_purchaseorder/authentication/quote_reference_check';
-    const XML_PATH_BUYER_CHECK = 'punchout2go_purchaseorder/authentication/buyer_check';
-    const XML_PATH_CART_CONTENTS_CHECK = 'punchout2go_purchaseorder/authentication/cart_contents_check';
     const XML_PATH_SHARED_SECRET = 'punchout2go_purchaseorder/authentication/shared_secret';
     const XML_PATH_SHARED_SECRET_MODE = 'punchout2go_purchaseorder/authentication/shared_secret_mode';
     const XML_PATH_ALLOW_REORDER = "punchout2go_purchaseorder/orders/allow_reorder";
@@ -120,52 +114,6 @@ class Data extends AbstractHelper
         return in_array($mode, [SharedSecretMode::WARN, SharedSecretMode::ENFORCE], true)
             ? $mode
             : SharedSecretMode::OFF;
-    }
-
-    /**
-     * @param null $storeId
-     * @return string one of the QuoteReferenceCheckMode constants; an unknown value counts as "enforce", the default
-     */
-    public function getQuoteReferenceCheckMode($storeId = null): string
-    {
-        $mode = (string) $this->scopeConfig->getValue(
-            static::XML_PATH_QUOTE_REFERENCE_CHECK,
-            ScopeInterface::SCOPE_STORE,
-            $storeId
-        );
-        return $mode === QuoteReferenceCheckMode::WARN
-            ? QuoteReferenceCheckMode::WARN
-            : QuoteReferenceCheckMode::ENFORCE;
-    }
-
-    /**
-     * @param null $storeId
-     * @return string one of the BuyerCheckMode constants; an unknown value counts as "warn", the default
-     */
-    public function getBuyerCheckMode($storeId = null): string
-    {
-        $mode = (string) $this->scopeConfig->getValue(
-            static::XML_PATH_BUYER_CHECK,
-            ScopeInterface::SCOPE_STORE,
-            $storeId
-        );
-        return in_array($mode, [BuyerCheckMode::OFF, BuyerCheckMode::ENFORCE], true) ? $mode : BuyerCheckMode::WARN;
-    }
-
-    /**
-     * @param null $storeId
-     * @return string one of the CartContentsCheckMode constants; an unknown value counts as "warn", the default
-     */
-    public function getCartContentsCheckMode($storeId = null): string
-    {
-        $mode = (string) $this->scopeConfig->getValue(
-            static::XML_PATH_CART_CONTENTS_CHECK,
-            ScopeInterface::SCOPE_STORE,
-            $storeId
-        );
-        return in_array($mode, [CartContentsCheckMode::OFF, CartContentsCheckMode::ENFORCE], true)
-            ? $mode
-            : CartContentsCheckMode::WARN;
     }
 
     /**

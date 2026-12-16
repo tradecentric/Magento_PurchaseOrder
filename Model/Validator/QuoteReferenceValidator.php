@@ -13,21 +13,15 @@ use Punchout2Go\PurchaseOrder\Api\StoreAwareInterface;
 use Punchout2Go\PurchaseOrder\Api\Validator\PunchoutValidatorContainerInterface;
 use Punchout2Go\PurchaseOrder\Api\Validator\RunsOnlyOnValidRequestInterface;
 use Punchout2Go\PurchaseOrder\Helper\Data;
-use Punchout2Go\PurchaseOrder\Model\Config\Source\BuyerCheckMode;
-use Punchout2Go\PurchaseOrder\Model\Config\Source\CartContentsCheckMode;
-use Punchout2Go\PurchaseOrder\Model\Config\Source\QuoteReferenceCheckMode;
 use Punchout2Go\PurchaseOrder\Model\PunchoutBuyerMatcher;
 use Punchout2Go\PurchaseOrder\Model\QuoteReferenceLookup;
 
 /**
- * Accepts a purchase order only when every quote its lines name is a PunchOut cart of this website whose lines were
- * not already ordered, and that the buyer who sent the order created. Runs before any quote is loaded, created
- * or changed, and only on a request that passed authentication.
- *
- * Three settings: the PunchOut Cart Check covers the cart (exists, this website, created by a PunchOut session, lines
- * not already ordered), the Cart Contents Check that the lines match the cart's items, and the Buyer Check who
- * created it. The last two run on every cart a PunchOut create session is bound to, also in cart check warn mode.
- *
+ * Accepts a purchase order only when every line names a quote and item, every quote it names is a PunchOut cart of
+ * this website whose lines were not already ordered, every line's item belongs to the quote it names, and the buyer
+ * who sent the order created each cart. Runs before any quote is loaded, created or changed, and only on a request
+ * that passed authentication. There are no settings: every failure refuses the order, except a cart with no buyer
+ * identity to compare (as with OCI buyers), which is accepted and logged.
  */
 class QuoteReferenceValidator implements RunsOnlyOnValidRequestInterface, StoreAwareInterface
 {
@@ -102,28 +96,18 @@ class QuoteReferenceValidator implements RunsOnlyOnValidRequestInterface, StoreA
     public function validate(PunchoutValidatorContainerInterface $container): ValidationResult
     {
         $lines = $this->getReferencedLines($container->getItems());
-        // A line whose reference cannot be read is a cart problem, but in warn mode the readable lines are still
-        // checked: one bad line must not switch off the cart contents and buyer checks for the others.
         if (!$lines || count($lines) < count($container->getItems())) {
-            $refusal = $this->cartProblem(['reason' => 'malformed_line_reference']);
-            if ($refusal !== null || !$lines) {
-                return $refusal ?? $this->accept();
-            }
+            return $this->refuse(['reason' => 'malformed_line_reference']);
         }
 
         $quoteIds = array_values(array_unique(array_column($lines, 0)));
         $createParams = $this->lookup->getPunchoutCreateParams($quoteIds);
-        $problem = $this->findCartProblem($quoteIds, $lines, $createParams);
+        $problem = $this->findCartProblem($quoteIds, $lines, $createParams)
+            ?? $this->findLineNotInCart($lines);
         if ($problem !== null) {
-            $refusal = $this->cartProblem($problem);
-            if ($refusal !== null) {
-                return $refusal;
-            }
+            return $this->refuse($problem);
         }
-        // Only the carts a PunchOut create session is bound to can be compared.
-        $comparable = array_keys(array_intersect_key(array_flip($quoteIds), $createParams));
-        $refusal = $this->checkCartContents($comparable, $lines);
-        return $refusal ?? $this->checkBuyer($comparable, $createParams, $container);
+        return $this->checkBuyer($quoteIds, $createParams, $container);
     }
 
     /**
@@ -131,7 +115,7 @@ class QuoteReferenceValidator implements RunsOnlyOnValidRequestInterface, StoreA
      * one PunchOut cart.
      *
      * @param int[] $quoteIds
-     * @param array<int, array{0: int, 1: int, 2: string}> $lines [quote id, quote item id, part number] per line
+     * @param array<int, array{0: int, 1: int}> $lines [quote id, quote item id] per line
      * @param array<int, array> $createParams
      * @return array|null why the order is refused, or null when every quote passes
      */
@@ -152,11 +136,17 @@ class QuoteReferenceValidator implements RunsOnlyOnValidRequestInterface, StoreA
             }
         }
 
-        $itemIds = array_values(array_filter(array_unique(array_column($lines, 1))));
-        $ordered = $itemIds ? $this->lookup->getOrderedQuoteItemIds($itemIds) : [];
-        foreach ($lines as [$quoteId, $itemId]) {
-            // Read for the quote's store view, as SalesService does when it builds the order.
-            if (in_array($itemId, $ordered, true) && !$this->helper->isAllowedReorder($storeIds[$quoteId])) {
+        // Allow Reorder is read for the quote's store view, as SalesService does when it builds the order. Only the
+        // lines of carts where it is off are looked up: sales_order_item has no index on quote_item_id.
+        $checkedLines = array_values(array_filter($lines, function (array $line) use ($storeIds): bool {
+            return !$this->helper->isAllowedReorder($storeIds[$line[0]]);
+        }));
+        if (!$checkedLines) {
+            return null;
+        }
+        $ordered = $this->lookup->getOrderedQuoteItemIds(array_values(array_unique(array_column($checkedLines, 1))));
+        foreach ($checkedLines as [$quoteId, $itemId]) {
+            if (in_array($itemId, $ordered, true)) {
                 return ['reason' => 'line_already_ordered', 'quote_id' => $quoteId];
             }
         }
@@ -184,74 +174,18 @@ class QuoteReferenceValidator implements RunsOnlyOnValidRequestInterface, StoreA
     }
 
     /**
-     * Every line must name an item of the cart it references, and each cart must have at least one line whose part
-     * number is its item's SKU. Not every line: Magento_PunchOut sends a custom option as its own line, with the
-     * item's reference and the option's SKU.
-     *
-     * @param int[] $quoteIds
-     * @param array<int, array{0: int, 1: int, 2: string}> $lines
-     * @return ValidationResult|null the refusal, or null when the order may go on
+     * @param array<int, array{0: int, 1: int}> $lines
+     * @return array|null why the order is refused, or null when every line's item belongs to the quote it names
      */
-    private function checkCartContents(array $quoteIds, array $lines): ?ValidationResult
+    private function findLineNotInCart(array $lines): ?array
     {
-        $mode = $this->helper->getCartContentsCheckMode($this->storeId);
-        if ($mode === CartContentsCheckMode::OFF || !$quoteIds) {
-            return null;
-        }
-        $problem = $this->findContentsProblem($quoteIds, $lines);
-        if ($problem === null) {
-            return null;
-        }
-        $context = $problem + ['store_id' => $this->storeId];
-        if ($mode !== CartContentsCheckMode::ENFORCE) {
-            $this->logger->warning(
-                'Purchase order accepted in cart contents check warn mode, but its lines do not match the cart.',
-                $context
-            );
-            return null;
-        }
-        $this->logger->error('Purchase order refused: its lines do not match the cart they reference.', $context);
-        return $this->refuse();
-    }
-
-    /**
-     * @param int[] $quoteIds
-     * @param array<int, array{0: int, 1: int, 2: string}> $lines
-     * @return array|null
-     */
-    private function findContentsProblem(array $quoteIds, array $lines): ?array
-    {
-        $checked = array_flip($quoteIds);
-        $items = $this->lookup->getQuoteItems(array_values(array_filter(array_unique(array_column($lines, 1)))));
-        $skuMatched = [];
-        foreach ($lines as [$quoteId, $itemId, $partId]) {
-            if (!isset($checked[$quoteId])) {
-                continue;
-            }
-            if (!isset($items[$itemId]) || $items[$itemId]['quote_id'] !== $quoteId) {
+        $itemQuoteIds = $this->lookup->getItemQuoteIds(array_values(array_unique(array_column($lines, 1))));
+        foreach ($lines as [$quoteId, $itemId]) {
+            if (($itemQuoteIds[$itemId] ?? null) !== $quoteId) {
                 return ['reason' => 'line_not_in_cart', 'quote_id' => $quoteId];
-            }
-            if ($this->normalizeSku($partId) !== ''
-                && $this->normalizeSku($partId) === $this->normalizeSku($items[$itemId]['sku'])
-            ) {
-                $skuMatched[$quoteId] = true;
-            }
-        }
-        foreach ($quoteIds as $quoteId) {
-            if (!isset($skuMatched[$quoteId])) {
-                return ['reason' => 'no_line_matches_cart_sku', 'quote_id' => $quoteId];
             }
         }
         return null;
-    }
-
-    /**
-     * @param string $sku
-     * @return string
-     */
-    private function normalizeSku(string $sku): string
-    {
-        return strtolower(trim($sku));
     }
 
     /**
@@ -268,11 +202,6 @@ class QuoteReferenceValidator implements RunsOnlyOnValidRequestInterface, StoreA
         array $createParams,
         PunchoutValidatorContainerInterface $container
     ): ValidationResult {
-        $mode = $this->helper->getBuyerCheckMode($this->storeId);
-        if ($mode === BuyerCheckMode::OFF) {
-            return $this->accept();
-        }
-
         $header = $container->getHeader();
         $notCompared = null;
         foreach ($quoteIds as $quoteId) {
@@ -289,7 +218,7 @@ class QuoteReferenceValidator implements RunsOnlyOnValidRequestInterface, StoreA
             ];
             if ($outcome === PunchoutBuyerMatcher::MISMATCH || $outcome === PunchoutBuyerMatcher::NO_ORDER_BUYER) {
                 $reason = $outcome === PunchoutBuyerMatcher::MISMATCH ? 'buyer_mismatch' : $outcome;
-                return $this->buyerMismatch($mode, ['reason' => $reason] + $context);
+                return $this->refuse(['reason' => $reason] + $context);
             }
             if ($outcome !== PunchoutBuyerMatcher::MATCH && $notCompared === null) {
                 $notCompared = ['reason' => $outcome] + $context;
@@ -306,42 +235,6 @@ class QuoteReferenceValidator implements RunsOnlyOnValidRequestInterface, StoreA
     }
 
     /**
-     * @param array $context
-     * @return ValidationResult|null the refusal, or null in warn mode, where the problem is only logged
-     */
-    private function cartProblem(array $context): ?ValidationResult
-    {
-        $context += ['store_id' => $this->storeId];
-        if ($this->helper->getQuoteReferenceCheckMode($this->storeId) === QuoteReferenceCheckMode::WARN) {
-            $this->logger->warning(
-                'Purchase order accepted in PunchOut cart check warn mode, but its line references failed the check.',
-                $context
-            );
-            return null;
-        }
-        $this->logger->error('Purchase order refused: its line references failed the PunchOut cart check.', $context);
-        return $this->refuse();
-    }
-
-    /**
-     * @param string $mode
-     * @param array $context
-     * @return ValidationResult
-     */
-    private function buyerMismatch(string $mode, array $context): ValidationResult
-    {
-        if ($mode !== BuyerCheckMode::ENFORCE) {
-            $this->logger->warning(
-                'Purchase order accepted in buyer check warn mode, but a cart it names was created by another buyer.',
-                $context
-            );
-            return $this->accept();
-        }
-        $this->logger->error('Purchase order refused: a cart it names was created by another buyer.', $context);
-        return $this->refuse();
-    }
-
-    /**
      * @return ValidationResult
      */
     private function accept(): ValidationResult
@@ -350,17 +243,24 @@ class QuoteReferenceValidator implements RunsOnlyOnValidRequestInterface, StoreA
     }
 
     /**
+     * The reason is logged; the caller only gets the generic message.
+     *
+     * @param array $context
      * @return ValidationResult
      */
-    private function refuse(): ValidationResult
+    private function refuse(array $context): ValidationResult
     {
+        $this->logger->error(
+            'Purchase order refused: it does not reference a valid PunchOut cart.',
+            $context + ['store_id' => $this->storeId]
+        );
         return $this->resultFactory->create(['errors' => [__(self::REFUSED)]]);
     }
 
     /**
      * @param QuoteItemInterface[] $items
-     * @return array<int, array{0: int, 1: int, 2: string}> [quote id, quote item id, part number] for each line whose
-     *     reference can be read; the others are left out
+     * @return array<int, array{0: int, 1: int}> [quote id, quote item id] for each line whose reference can be read;
+     *     the others are left out
      */
     private function getReferencedLines(array $items): array
     {
@@ -372,8 +272,8 @@ class QuoteReferenceValidator implements RunsOnlyOnValidRequestInterface, StoreA
             } catch (\Exception $e) {
                 continue;
             }
-            if ($quoteId > 0) {
-                $lines[] = [$quoteId, $itemId, (string) $item->getSupplierId()];
+            if ($quoteId > 0 && $itemId > 0) {
+                $lines[] = [$quoteId, $itemId];
             }
         }
         return $lines;
