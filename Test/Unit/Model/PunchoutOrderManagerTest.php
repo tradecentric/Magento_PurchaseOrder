@@ -50,6 +50,11 @@ class PunchoutOrderManagerTest extends TestCase
      */
     private $manager;
 
+    /**
+     * @var array what the validator container was created with
+     */
+    private $containerData = [];
+
     protected function setUp(): void
     {
         $store = $this->createMock(StoreInterface::class);
@@ -61,8 +66,10 @@ class PunchoutOrderManagerTest extends TestCase
         $this->requestValidator->method('setStoreId')->with(self::STORE_ID)->willReturnSelf();
 
         $containerFactory = $this->createMock(PunchoutValidatorContainerInterfaceFactory::class);
-        $containerFactory->method('create')
-            ->willReturn($this->createMock(PunchoutValidatorContainerInterface::class));
+        $containerFactory->method('create')->willReturnCallback(function (array $data) {
+            $this->containerData = $data;
+            return $this->createMock(PunchoutValidatorContainerInterface::class);
+        });
 
         $this->orderService = $this->createMock(SalesServiceInterface::class);
         $this->quoteExtender = $this->createMock(PunchoutQuoteExtender::class);
@@ -91,6 +98,16 @@ class PunchoutOrderManagerTest extends TestCase
         $this->expectException(ValidationException::class);
 
         $this->create('');
+    }
+
+    public function testTheValidatorsReceiveThePurchaseOrderLines(): void
+    {
+        $this->requestValidator->method('validate')->willReturn(new ValidationResult([]));
+
+        $this->create(base64_encode('store-api-key'));
+
+        $this->assertArrayHasKey('items', $this->containerData);
+        $this->assertSame([], $this->containerData['items']);
     }
 
     public function testValidRequestCreatesTheOrder(): void

@@ -10,6 +10,9 @@ use Magento\Framework\App\Helper\Context;
 use Magento\Store\Model\ScopeInterface;
 use PHPUnit\Framework\TestCase;
 use Punchout2Go\PurchaseOrder\Helper\Data;
+use Punchout2Go\PurchaseOrder\Model\Config\Source\BuyerCheckMode;
+use Punchout2Go\PurchaseOrder\Model\Config\Source\CartContentsCheckMode;
+use Punchout2Go\PurchaseOrder\Model\Config\Source\QuoteReferenceCheckMode;
 use Punchout2Go\PurchaseOrder\Model\Config\Source\SharedSecretMode;
 
 /**
@@ -316,5 +319,84 @@ class DataTest extends TestCase
             2
         )->willReturn($stored);
         $this->assertSame($expected, $this->helper->getSharedSecretMode(2));
+    }
+
+    /**
+     * @return array
+     */
+    public static function quoteReferenceCheckModeProvider(): array
+    {
+        return [
+            'warn' => ['warn', QuoteReferenceCheckMode::WARN],
+            'enforce' => ['enforce', QuoteReferenceCheckMode::ENFORCE],
+            'unset counts as enforce' => [null, QuoteReferenceCheckMode::ENFORCE],
+            'unknown counts as enforce' => ['off', QuoteReferenceCheckMode::ENFORCE],
+        ];
+    }
+
+    /**
+     * @dataProvider quoteReferenceCheckModeProvider
+     * @param string|null $stored
+     * @param string $expected
+     */
+    public function testGetQuoteReferenceCheckMode($stored, string $expected)
+    {
+        $this->scopeConfig->expects($this->once())->method('getValue')->with(
+            Data::XML_PATH_QUOTE_REFERENCE_CHECK,
+            ScopeInterface::SCOPE_STORE,
+            2
+        )->willReturn($stored);
+        $this->assertSame($expected, $this->helper->getQuoteReferenceCheckMode(2));
+    }
+
+    public static function buyerCheckModeProvider(): array
+    {
+        return [
+            'off' => ['off', BuyerCheckMode::OFF],
+            'warn' => ['warn', BuyerCheckMode::WARN],
+            'enforce' => ['enforce', BuyerCheckMode::ENFORCE],
+            'unset counts as warn' => [null, BuyerCheckMode::WARN],
+            'unknown counts as warn' => ['strict', BuyerCheckMode::WARN],
+        ];
+    }
+
+    /**
+     * @dataProvider buyerCheckModeProvider
+     * @param string|null $stored
+     * @param string $expected
+     */
+    public function testGetBuyerCheckMode($stored, string $expected)
+    {
+        $this->scopeConfig->expects($this->once())->method('getValue')->with(
+            Data::XML_PATH_BUYER_CHECK,
+            ScopeInterface::SCOPE_STORE,
+            2
+        )->willReturn($stored);
+        $this->assertSame($expected, $this->helper->getBuyerCheckMode(2));
+    }
+
+    public static function cartContentsCheckModeProvider(): array
+    {
+        return [
+            'off' => ['off', CartContentsCheckMode::OFF],
+            'enforce' => ['enforce', CartContentsCheckMode::ENFORCE],
+            'unset counts as warn' => [null, CartContentsCheckMode::WARN],
+            'unknown counts as warn' => ['strict', CartContentsCheckMode::WARN],
+        ];
+    }
+
+    /**
+     * @dataProvider cartContentsCheckModeProvider
+     * @param string|null $stored
+     * @param string $expected
+     */
+    public function testGetCartContentsCheckMode($stored, string $expected)
+    {
+        $this->scopeConfig->expects($this->once())->method('getValue')->with(
+            Data::XML_PATH_CART_CONTENTS_CHECK,
+            ScopeInterface::SCOPE_STORE,
+            2
+        )->willReturn($stored);
+        $this->assertSame($expected, $this->helper->getCartContentsCheckMode(2));
     }
 }

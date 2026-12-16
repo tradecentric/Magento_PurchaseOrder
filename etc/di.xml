@@ -199,6 +199,7 @@
                 <item name="3" xsi:type="string">Punchout2Go\PurchaseOrder\Model\Validator\EnabledValidator</item>
                 <item name="5" xsi:type="string">Punchout2Go\PurchaseOrder\Model\Validator\ApiKeyValidator</item>
                 <item name="7" xsi:type="string">Punchout2Go\PurchaseOrder\Model\Validator\SharedSecretValidator</item>
+                <item name="9" xsi:type="string">Punchout2Go\PurchaseOrder\Model\Validator\QuoteReferenceValidator</item>
             </argument>
         </arguments>
     </type>
@@ -224,6 +225,12 @@
     </type>
 
     <type name="Punchout2Go\PurchaseOrder\Model\Validator\SharedSecretValidator">
+        <arguments>
+            <argument name="logger" xsi:type="object">PurchaseOrderLogger</argument>
+        </arguments>
+    </type>
+
+    <type name="Punchout2Go\PurchaseOrder\Model\Validator\QuoteReferenceValidator">
         <arguments>
             <argument name="logger" xsi:type="object">PurchaseOrderLogger</argument>
         </arguments>

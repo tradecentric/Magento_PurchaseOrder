@@ -36,6 +36,21 @@
                     <comment>Off: not checked. Warn: a missing or different shared secret is logged in var/log/punchout-orders/, whatever the Logging setting, and the order is accepted. Enforce: the order is refused. Switch to Enforce only after TradeCentric confirms that your order route sends this shared secret.</comment>
                     <source_model>Punchout2Go\PurchaseOrder\Model\Config\Source\SharedSecretMode</source_model>
                 </field>
+                <field id="quote_reference_check" translate="label comment" type="select" sortOrder="60" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>PunchOut Cart Check</label>
+                    <comment>Every cart a purchase order's lines name must have been created by a PunchOut session in this website, and none of the order's lines may already have been ordered (unless Allow Reorder is on). Enforce: the order is refused otherwise. Warn: the problem is logged in var/log/punchout-orders/ and the order is accepted. Runs only when the request passed authentication.</comment>
+                    <source_model>Punchout2Go\PurchaseOrder\Model\Config\Source\QuoteReferenceCheckMode</source_model>
+                </field>
+                <field id="buyer_check" translate="label comment" type="select" sortOrder="70" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Buyer Check</label>
+                    <comment>Compares the buyer organisation that sent a purchase order (its cXML From credential) with the one whose PunchOut session created each cart it names. Enforce: a different buyer is refused. Warn: a different buyer is logged in var/log/punchout-orders/ and the order is accepted. When the cart's PunchOut session carries no From credential (as with OCI buyers), the order is accepted and this is logged; a purchase order without one counts as a different buyer. Checks only carts created by a PunchOut session.</comment>
+                    <source_model>Punchout2Go\PurchaseOrder\Model\Config\Source\BuyerCheckMode</source_model>
+                </field>
+                <field id="cart_contents_check" translate="label comment" type="select" sortOrder="65" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Cart Contents Check</label>
+                    <comment>Every purchase order line must name an item of the PunchOut cart it references, and for each cart at least one line's part number must match its item's SKU. Enforce: the order is refused otherwise. Warn: the difference is logged in var/log/punchout-orders/ and the order is accepted. Switch to Enforce once the log shows no differences for legitimate orders. Checks only carts created by a PunchOut session.</comment>
+                    <source_model>Punchout2Go\PurchaseOrder\Model\Config\Source\CartContentsCheckMode</source_model>
+                </field>
             </group>
             <group id="orders" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Order Defaults</label>

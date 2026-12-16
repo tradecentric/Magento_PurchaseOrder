@@ -33,22 +33,30 @@ class PunchoutValidatorContainer implements PunchoutValidatorContainerInterface
     protected $sharedSecret;
 
     /**
+     * @var \Punchout2Go\PurchaseOrder\Api\PunchoutData\QuoteItemInterface[]
+     */
+    protected $items;
+
+    /**
      * PunchoutValidationContainer constructor.
      * @param HeaderInterface $header
      * @param string $apiKey
      * @param string $mode
      * @param string $sharedSecret
+     * @param \Punchout2Go\PurchaseOrder\Api\PunchoutData\QuoteItemInterface[] $items
      */
     public function __construct(
         HeaderInterface $header,
         string $apiKey,
         string $mode,
-        string $sharedSecret
+        string $sharedSecret,
+        array $items = []
     ) {
         $this->header = $header;
         $this->apiKey = $apiKey;
         $this->mode = $mode;
         $this->sharedSecret = $sharedSecret;
+        $this->items = $items;
     }
 
     /**
@@ -81,5 +89,13 @@ class PunchoutValidatorContainer implements PunchoutValidatorContainerInterface
     public function getSharedSecret(): string
     {
         return $this->sharedSecret;
+    }
+
+    /**
+     * @return \Punchout2Go\PurchaseOrder\Api\PunchoutData\QuoteItemInterface[]
+     */
+    public function getItems(): array
+    {
+        return $this->items;
     }
 }
