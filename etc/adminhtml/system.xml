@@ -33,7 +33,7 @@
                 </field>
                 <field id="shared_secret_mode" translate="label comment" type="select" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Shared Secret Check</label>
-                    <comment>Off: not checked. Warn: a missing or different shared secret is logged and the order is accepted. Enforce: the order is refused. Switch to Enforce only after TradeCentric confirms that your order route sends this shared secret.</comment>
+                    <comment>Off: not checked. Warn: a missing or different shared secret is logged in var/log/punchout-orders/, whatever the Logging setting, and the order is accepted. Enforce: the order is refused. Switch to Enforce only after TradeCentric confirms that your order route sends this shared secret.</comment>
                     <source_model>Punchout2Go\PurchaseOrder\Model\Config\Source\SharedSecretMode</source_model>
                 </field>
             </group>
@@ -164,6 +164,7 @@
                 <label>System</label>
                 <field id="logging" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Logging</label>
+                    <comment>Authentication refusals and shared secret warnings are always logged, whatever this setting.</comment>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                 </field>
                 <field id="version" translate="label" type="text" sortOrder="110" showInDefault="1" showInWebsite="1" showInStore="1">

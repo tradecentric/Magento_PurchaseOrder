@@ -88,6 +88,12 @@ class EnablePurchaseOrderApi implements DataPatchInterface
                 $this->saveEnabled(ScopeInterface::SCOPE_STORES, $storeId, $storeHasKey);
             }
         }
+
+        // The writer saves to core_config_data only, and setup:upgrade cleans no cache after the data patches. The
+        // reinit() above cached Enabled = 0 (it reloads the config cache when that cache is on), so without a
+        // second reinit() every order would be refused until the cache is flushed. It runs on the same connection
+        // as the patch's transaction, so it reads the values saved above.
+        $this->config->reinit();
     }
 
     /**

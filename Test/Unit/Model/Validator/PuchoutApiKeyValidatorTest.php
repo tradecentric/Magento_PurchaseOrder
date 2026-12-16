@@ -9,8 +9,8 @@ use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\Serialize\Serializer\Json;
 use Magento\Store\Model\ScopeInterface;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Punchout2Go\PurchaseOrder\Helper\Data;
-use Punchout2Go\PurchaseOrder\Logger\StoreLoggerInterface;
 use Punchout2Go\PurchaseOrder\Model\Validator\PuchoutApiKeyValidator;
 
 /**
@@ -33,7 +33,7 @@ class PuchoutApiKeyValidatorTest extends TestCase
     private $encryptor;
 
     /**
-     * @var StoreLoggerInterface|\PHPUnit\Framework\MockObject\MockObject
+     * @var LoggerInterface|\PHPUnit\Framework\MockObject\MockObject
      */
     private $logger;
 
@@ -48,7 +48,7 @@ class PuchoutApiKeyValidatorTest extends TestCase
         $this->encryptor = $this->createMock(EncryptorInterface::class);
         $context = $this->createMock(Context::class);
         $context->method('getScopeConfig')->willReturn($this->scopeConfig);
-        $this->logger = $this->createMock(StoreLoggerInterface::class);
+        $this->logger = $this->createMock(LoggerInterface::class);
 
         $this->validator = new PuchoutApiKeyValidator(
             new Data(new Json(), $this->encryptor, $context),

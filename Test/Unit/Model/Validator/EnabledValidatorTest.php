@@ -6,9 +6,9 @@ namespace Punchout2Go\PurchaseOrder\Test\Unit\Model\Validator;
 use Magento\Framework\Validation\ValidationResult;
 use Magento\Framework\Validation\ValidationResultFactory;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Punchout2Go\PurchaseOrder\Api\Validator\PunchoutValidatorContainerInterface;
 use Punchout2Go\PurchaseOrder\Helper\Data;
-use Punchout2Go\PurchaseOrder\Logger\StoreLoggerInterface;
 use Punchout2Go\PurchaseOrder\Model\Validator\EnabledValidator;
 use Punchout2Go\PurchaseOrder\Model\Validator\PuchoutApiKeyValidator;
 
@@ -22,7 +22,7 @@ class EnabledValidatorTest extends TestCase
     private $helper;
 
     /**
-     * @var StoreLoggerInterface|\PHPUnit\Framework\MockObject\MockObject
+     * @var LoggerInterface|\PHPUnit\Framework\MockObject\MockObject
      */
     private $logger;
 
@@ -34,7 +34,7 @@ class EnabledValidatorTest extends TestCase
     protected function setUp(): void
     {
         $this->helper = $this->createMock(Data::class);
-        $this->logger = $this->createMock(StoreLoggerInterface::class);
+        $this->logger = $this->createMock(LoggerInterface::class);
         $resultFactory = $this->createMock(ValidationResultFactory::class);
         $resultFactory->method('create')->willReturnCallback(function (array $data) {
             return new ValidationResult($data['errors']);
