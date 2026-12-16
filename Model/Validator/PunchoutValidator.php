@@ -51,6 +51,9 @@ class PunchoutValidator implements RequestValidatorInterface
     }
 
     /**
+     * Runs every validator. Errors with the same text are reported once: the authentication validators all
+     * return the same generic message.
+     *
      * @param PunchoutValidatorContainerInterface $container
      * @return ValidationResult
      */
@@ -61,9 +64,11 @@ class PunchoutValidator implements RequestValidatorInterface
             if ($validator instanceof StoreAwareInterface) {
                 $validator->setStoreId($this->storeId);
             }
-            $result = array_merge($result, $validator->validate($container)->getErrors());
+            foreach ($validator->validate($container)->getErrors() as $error) {
+                $result[(string) $error] = $error;
+            }
         }
-        return $this->resultFactory->create(['errors' => $result]);
+        return $this->resultFactory->create(['errors' => array_values($result)]);
     }
 
     /**

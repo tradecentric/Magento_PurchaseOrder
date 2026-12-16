@@ -11,8 +11,14 @@
             <resource>Punchout2go_Purchaseorder::config_purchaseorder</resource>
             <group id="authentication" translate="label" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Authentication</label>
+                <field id="enabled" translate="label comment" type="select" sortOrder="5" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Enabled</label>
+                    <comment>Accept purchase orders for this scope. Orders are refused while this is off, and whenever no API Key is set.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
                 <field id="api_key" translate="label comment" type="obscure" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>API Key</label>
+                    <comment>Required. Orders are refused for any store view without an API Key.</comment>
                     <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
                 </field>
                 <field id="from_identity" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
@@ -24,6 +30,11 @@
                 <field id="shared_secret" translate="label comment" type="obscure" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Shared Secret</label>
                     <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
+                </field>
+                <field id="shared_secret_mode" translate="label comment" type="select" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Shared Secret Check</label>
+                    <comment>Off: not checked. Warn: a missing or different shared secret is logged in var/log/punchout-orders/, whatever the Logging setting, and the order is accepted. Enforce: the order is refused. Switch to Enforce only after TradeCentric confirms that your order route sends this shared secret.</comment>
+                    <source_model>Punchout2Go\PurchaseOrder\Model\Config\Source\SharedSecretMode</source_model>
                 </field>
             </group>
             <group id="orders" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
@@ -147,6 +158,7 @@
                 <label>System</label>
                 <field id="logging" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Logging</label>
+                    <comment>Authentication refusals and shared secret warnings are always logged, whatever this setting.</comment>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                 </field>
                 <field id="version" translate="label" type="text" sortOrder="110" showInDefault="1" showInWebsite="1" showInStore="1">

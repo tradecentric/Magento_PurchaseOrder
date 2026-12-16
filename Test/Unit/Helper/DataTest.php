@@ -10,6 +10,7 @@ use Magento\Framework\App\Helper\Context;
 use Magento\Store\Model\ScopeInterface;
 use PHPUnit\Framework\TestCase;
 use Punchout2Go\PurchaseOrder\Helper\Data;
+use Punchout2Go\PurchaseOrder\Model\Config\Source\SharedSecretMode;
 
 /**
  * Class DataTest
@@ -237,5 +238,83 @@ class DataTest extends TestCase
             null
         )->willReturn(true);
         $this->assertTrue($this->helper->isLogging());
+    }
+
+    public function testGetApiKeyUndecryptable()
+    {
+        $this->scopeConfig->expects($this->once())->method('getValue')->with(
+            Data::XML_PATH_API_KEY,
+            ScopeInterface::SCOPE_STORE,
+            2
+        )->willReturn('0:3:ciphertext');
+        $this->encryptor->expects($this->once())->method('decrypt')
+            ->willThrowException(new \Exception('Unsupported key version'));
+        $this->assertSame('', $this->helper->getApiKey(2));
+    }
+
+    public function testGetApiKeyWhenTheEncryptorFailsWithAnError()
+    {
+        $this->scopeConfig->expects($this->once())->method('getValue')->willReturn('legacy-plaintext-key');
+        $this->encryptor->expects($this->once())->method('decrypt')
+            ->willThrowException(new \Error('Call to undefined function mcrypt_module_open()'));
+        $this->assertSame('', $this->helper->getApiKey(2));
+    }
+
+    public function testIsEnabled()
+    {
+        $this->scopeConfig->expects($this->once())->method('isSetFlag')->with(
+            Data::XML_PATH_ENABLED,
+            ScopeInterface::SCOPE_STORE,
+            2
+        )->willReturn(true);
+        $this->assertTrue($this->helper->isEnabled(2));
+    }
+
+    public function testGetSharedSecret()
+    {
+        $this->scopeConfig->expects($this->once())->method('getValue')->with(
+            Data::XML_PATH_SHARED_SECRET,
+            ScopeInterface::SCOPE_STORE,
+            2
+        )->willReturn('0:3:ciphertext');
+        $this->encryptor->expects($this->once())->method('decrypt')
+            ->with('0:3:ciphertext')->willReturn('shared secret');
+        $this->assertSame('shared secret', $this->helper->getSharedSecret(2));
+    }
+
+    public function testGetSharedSecretEmpty()
+    {
+        $this->scopeConfig->expects($this->once())->method('getValue')->willReturn(null);
+        $this->encryptor->expects($this->never())->method('decrypt');
+        $this->assertSame('', $this->helper->getSharedSecret(2));
+    }
+
+    /**
+     * @return array
+     */
+    public static function sharedSecretModeProvider(): array
+    {
+        return [
+            'off' => ['off', SharedSecretMode::OFF],
+            'warn' => ['warn', SharedSecretMode::WARN],
+            'enforce' => ['enforce', SharedSecretMode::ENFORCE],
+            'unset' => [null, SharedSecretMode::OFF],
+            'unknown' => ['ENFORCE', SharedSecretMode::OFF],
+        ];
+    }
+
+    /**
+     * @dataProvider sharedSecretModeProvider
+     * @param string|null $stored
+     * @param string $expected
+     */
+    public function testGetSharedSecretMode($stored, string $expected)
+    {
+        $this->scopeConfig->expects($this->once())->method('getValue')->with(
+            Data::XML_PATH_SHARED_SECRET_MODE,
+            ScopeInterface::SCOPE_STORE,
+            2
+        )->willReturn($stored);
+        $this->assertSame($expected, $this->helper->getSharedSecretMode(2));
     }
 }

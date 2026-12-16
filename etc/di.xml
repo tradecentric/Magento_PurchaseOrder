@@ -196,7 +196,9 @@
         <arguments>
             <argument name="validators" xsi:type="array">
                 <item name="0" xsi:type="string">Punchout2Go\PurchaseOrder\Model\Validator\ModeValidator</item>
+                <item name="3" xsi:type="string">Punchout2Go\PurchaseOrder\Model\Validator\EnabledValidator</item>
                 <item name="5" xsi:type="string">Punchout2Go\PurchaseOrder\Model\Validator\ApiKeyValidator</item>
+                <item name="7" xsi:type="string">Punchout2Go\PurchaseOrder\Model\Validator\SharedSecretValidator</item>
             </argument>
         </arguments>
     </type>
@@ -204,6 +206,26 @@
     <type name="Punchout2Go\PurchaseOrder\Model\Validator\ApiKeyValidator">
         <arguments>
             <argument name="validator" xsi:type="object">Punchout2Go\PurchaseOrder\Model\Validator\PuchoutApiKeyValidator</argument>
+        </arguments>
+    </type>
+
+    <!-- Authentication refusals and shared secret warnings go to var/log/punchout-orders/ whatever the module's
+         Logging setting: PurchaseOrderLogger directly, not the StoreLoggerInterface that checks that setting. -->
+    <type name="Punchout2Go\PurchaseOrder\Model\Validator\PuchoutApiKeyValidator">
+        <arguments>
+            <argument name="logger" xsi:type="object">PurchaseOrderLogger</argument>
+        </arguments>
+    </type>
+
+    <type name="Punchout2Go\PurchaseOrder\Model\Validator\EnabledValidator">
+        <arguments>
+            <argument name="logger" xsi:type="object">PurchaseOrderLogger</argument>
+        </arguments>
+    </type>
+
+    <type name="Punchout2Go\PurchaseOrder\Model\Validator\SharedSecretValidator">
+        <arguments>
+            <argument name="logger" xsi:type="object">PurchaseOrderLogger</argument>
         </arguments>
     </type>
 
