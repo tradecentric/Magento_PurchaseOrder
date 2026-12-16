@@ -33,6 +33,11 @@ class EnablePurchaseOrderApiTest extends TestCase
     private $saved = [];
 
     /**
+     * @var string[] reinit / read / save, in call order
+     */
+    private $calls = [];
+
+    /**
      * @var EnablePurchaseOrderApi
      */
     private $patch;
@@ -57,6 +62,7 @@ class EnablePurchaseOrderApiTest extends TestCase
         $writer->method('save')->willReturnCallback(function ($path, $value, $scope, $scopeId) {
             $this->assertSame(Data::XML_PATH_ENABLED, $path);
             $this->saved[] = [$scope, $scopeId, $value];
+            $this->calls[] = 'save';
         });
 
         $this->patch = new EnablePurchaseOrderApi($this->config, $storeManager, $writer);
@@ -109,19 +115,20 @@ class EnablePurchaseOrderApiTest extends TestCase
         $this->assertSame([], $this->saved);
     }
 
-    public function testReloadsTheConfigurationBeforeReadingIt(): void
+    public function testReloadsTheConfigurationBeforeReadingItAndAfterSaving(): void
     {
-        $reloaded = false;
-        $this->config->expects($this->once())->method('reinit')->willReturnCallback(function () use (&$reloaded) {
-            $reloaded = true;
+        // Before: drop a configuration cached before this setup run. After: the writer saves to core_config_data
+        // only, so without a second reload the config cache keeps Enabled = 0 and every order is refused.
+        $this->config->expects($this->exactly(2))->method('reinit')->willReturnCallback(function () {
+            $this->calls[] = 'reinit';
             return $this->config;
         });
-        $this->config->method('getValue')->willReturnCallback(function () use (&$reloaded) {
-            $this->assertTrue($reloaded, 'The configuration was read before it was reloaded.');
-            return null;
-        });
+        $this->givenEffectiveKeys(['default' => '0:3:key', 'stores' => [3 => '']]);
 
         $this->patch->apply();
+
+        // Consecutive repeats collapsed: reads of default, then websites and store views; saves at default, store 3.
+        $this->assertSame(['reinit', 'read', 'save', 'read', 'save', 'reinit'], $this->collapseRepeats($this->calls));
     }
 
     public function testRunsAfterTheCredentialEncryptionPatch(): void
@@ -142,6 +149,7 @@ class EnablePurchaseOrderApiTest extends TestCase
             function ($path, $scope, $scopeId) use ($set, $storeWebsite) {
                 $this->assertSame(Data::XML_PATH_API_KEY, $path);
                 $this->assertContains($scope, ['default', 'websites', 'stores']);
+                $this->calls[] = 'read';
                 $websites = $set['websites'] ?? [];
                 $stores = $set['stores'] ?? [];
 
@@ -155,6 +163,21 @@ class EnablePurchaseOrderApiTest extends TestCase
                 return $set['default'] ?? null;
             }
         );
+    }
+
+    /**
+     * @param string[] $calls
+     * @return string[] the calls with consecutive repeats collapsed into one
+     */
+    private function collapseRepeats(array $calls): array
+    {
+        $collapsed = [];
+        foreach ($calls as $call) {
+            if (end($collapsed) !== $call) {
+                $collapsed[] = $call;
+            }
+        }
+        return $collapsed;
     }
 
     /**

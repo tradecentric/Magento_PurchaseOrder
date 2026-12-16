@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace Punchout2Go\PurchaseOrder\Model\Validator;
 
+use Psr\Log\LoggerInterface;
 use Punchout2Go\PurchaseOrder\Helper\Data;
-use Punchout2Go\PurchaseOrder\Logger\StoreLoggerInterface;
 
 /**
  * Class ApiKeyValidator
@@ -23,15 +23,15 @@ class PuchoutApiKeyValidator extends \Magento\Framework\Validator\AbstractValida
     protected $helper;
 
     /**
-     * @var StoreLoggerInterface|null
+     * @var LoggerInterface|null
      */
     protected $logger;
 
     /**
      * @param Data $helper
-     * @param StoreLoggerInterface|null $logger
+     * @param LoggerInterface|null $logger the authentication log, written whatever the module's Logging setting
      */
-    public function __construct(Data $helper, ?StoreLoggerInterface $logger = null)
+    public function __construct(Data $helper, ?LoggerInterface $logger = null)
     {
         $this->helper = $helper;
         $this->logger = $logger;

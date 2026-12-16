@@ -5,11 +5,11 @@ namespace Punchout2Go\PurchaseOrder\Model\Validator;
 
 use Magento\Framework\Validation\ValidationResult;
 use Magento\Framework\Validation\ValidationResultFactory;
+use Psr\Log\LoggerInterface;
 use Punchout2Go\PurchaseOrder\Api\StoreAwareInterface;
 use Punchout2Go\PurchaseOrder\Api\Validator\PunchoutValidatorContainerInterface;
 use Punchout2Go\PurchaseOrder\Api\Validator\PunchoutValidatorInterface;
 use Punchout2Go\PurchaseOrder\Helper\Data;
-use Punchout2Go\PurchaseOrder\Logger\StoreLoggerInterface;
 
 /**
  * Refuses purchase orders for a store view where the Purchase Order API is not enabled.
@@ -27,7 +27,7 @@ class EnabledValidator implements PunchoutValidatorInterface, StoreAwareInterfac
     protected $resultFactory;
 
     /**
-     * @var StoreLoggerInterface
+     * @var LoggerInterface
      */
     protected $logger;
 
@@ -39,12 +39,12 @@ class EnabledValidator implements PunchoutValidatorInterface, StoreAwareInterfac
     /**
      * @param Data $helper
      * @param ValidationResultFactory $resultFactory
-     * @param StoreLoggerInterface $logger
+     * @param LoggerInterface $logger the authentication log, written whatever the module's Logging setting
      */
     public function __construct(
         Data $helper,
         ValidationResultFactory $resultFactory,
-        StoreLoggerInterface $logger
+        LoggerInterface $logger
     ) {
         $this->helper = $helper;
         $this->resultFactory = $resultFactory;
