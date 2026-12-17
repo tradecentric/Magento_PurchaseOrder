@@ -174,14 +174,18 @@ class QuoteReferenceValidator implements RunsOnlyOnValidRequestInterface, StoreA
     }
 
     /**
+     * A line whose item no longer exists is let through: placing an earlier order for part of a cart removes the
+     * cart's other items, so a later purchase order for those lines names items that are gone. The cart and buyer
+     * checks still apply to it.
+     *
      * @param array<int, array{0: int, 1: int}> $lines
-     * @return array|null why the order is refused, or null when every line's item belongs to the quote it names
+     * @return array|null why the order is refused, or null when no line's item belongs to another quote
      */
     private function findLineNotInCart(array $lines): ?array
     {
         $itemQuoteIds = $this->lookup->getItemQuoteIds(array_values(array_unique(array_column($lines, 1))));
         foreach ($lines as [$quoteId, $itemId]) {
-            if (($itemQuoteIds[$itemId] ?? null) !== $quoteId) {
+            if (isset($itemQuoteIds[$itemId]) && $itemQuoteIds[$itemId] !== $quoteId) {
                 return ['reason' => 'line_not_in_cart', 'quote_id' => $quoteId];
             }
         }

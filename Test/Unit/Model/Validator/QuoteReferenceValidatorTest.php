@@ -190,7 +190,9 @@ class QuoteReferenceValidatorTest extends TestCase
     public function testAcceptsTheLinesOfAPartlyOrderedCartThatWereNotOrdered(): void
     {
         // A split requisition or change order: line 1 was ordered by an earlier purchase order, this one sends line 2.
+        // Placing the first order removed line 2 from the cart, so its quote_item row no longer exists.
         $this->ordered = [1001];
+        unset($this->itemQuotes[1002]);
 
         $this->assertSame([], $this->validateLines([[100, 1002]]));
     }
@@ -303,7 +305,7 @@ class QuoteReferenceValidatorTest extends TestCase
     {
         return [
             'a line names an item of another cart' => [[[100, 1001], [100, 1011]], 'line_not_in_cart'],
-            'a line names an item that does not exist' => [[[100, 1001], [100, 1009]], 'line_not_in_cart'],
+            'the only line names an item of another cart' => [[[100, 1011]], 'line_not_in_cart'],
         ];
     }
 
@@ -320,6 +322,25 @@ class QuoteReferenceValidatorTest extends TestCase
         );
 
         $this->assertSame([QuoteReferenceValidator::REFUSED], $this->validateLines($lines));
+    }
+
+    public function testAcceptsALineWhoseItemNoLongerExists(): void
+    {
+        // The item was removed from the cart when an earlier purchase order was placed for its other lines.
+        $this->assertSame([], $this->validateLines([[100, 1001], [100, 1009]]));
+    }
+
+    public function testALineWhoseItemNoLongerExistsStillNeedsAValidCart(): void
+    {
+        $this->orderFromIdentity = 'AN0200';
+        $this->logger->expects($this->once())->method('error')->with(
+            $this->anything(),
+            $this->callback(function (array $context) {
+                return $context['reason'] === 'buyer_mismatch';
+            })
+        );
+
+        $this->assertSame([QuoteReferenceValidator::REFUSED], $this->validateLines([[100, 1009]]));
     }
 
     public function testAcceptsACustomOptionLine(): void
