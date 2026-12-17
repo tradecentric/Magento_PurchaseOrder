@@ -119,7 +119,8 @@ class PunchoutOrderManager implements PunchoutOrderManagerInterface
                 'header' => $header,
                 'apiKey' => $apiKey,
                 'mode' => $mode,
-                'sharedSecret' => $sharedSecret
+                'sharedSecret' => $sharedSecret,
+                'items' => $items
             ])
         );
         if (!$validationResult->isValid()) {

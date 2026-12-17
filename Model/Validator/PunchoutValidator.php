@@ -10,6 +10,7 @@ use Punchout2Go\PurchaseOrder\Api\StoreAwareInterface;
 use Punchout2Go\PurchaseOrder\Api\Validator\PunchoutValidatorContainerInterface;
 use Punchout2Go\PurchaseOrder\Api\Validator\PunchoutValidatorInterface;
 use Punchout2Go\PurchaseOrder\Api\Validator\RequestValidatorInterface;
+use Punchout2Go\PurchaseOrder\Api\Validator\RunsOnlyOnValidRequestInterface;
 
 /**
  * Class PunchoutValidator
@@ -51,8 +52,9 @@ class PunchoutValidator implements RequestValidatorInterface
     }
 
     /**
-     * Runs every validator. Errors with the same text are reported once: the authentication validators all
-     * return the same generic message.
+     * Runs every validator, except that one marked RunsOnlyOnValidRequestInterface is skipped once an earlier one
+     * failed. Errors with the same text are reported once: the authentication validators all return the same
+     * generic message.
      *
      * @param PunchoutValidatorContainerInterface $container
      * @return ValidationResult
@@ -61,6 +63,9 @@ class PunchoutValidator implements RequestValidatorInterface
     {
         $result = [];
         foreach ($this->validators as $validator) {
+            if ($result && $validator instanceof RunsOnlyOnValidRequestInterface) {
+                continue;
+            }
             if ($validator instanceof StoreAwareInterface) {
                 $validator->setStoreId($this->storeId);
             }

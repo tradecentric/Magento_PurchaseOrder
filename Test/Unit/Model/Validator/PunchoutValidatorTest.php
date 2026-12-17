@@ -9,6 +9,7 @@ use Magento\Framework\Validation\ValidationResultFactory;
 use PHPUnit\Framework\TestCase;
 use Punchout2Go\PurchaseOrder\Api\Validator\PunchoutValidatorContainerInterface;
 use Punchout2Go\PurchaseOrder\Api\Validator\PunchoutValidatorInterface;
+use Punchout2Go\PurchaseOrder\Api\Validator\RunsOnlyOnValidRequestInterface;
 use Punchout2Go\PurchaseOrder\Model\Validator\EnabledValidator;
 use Punchout2Go\PurchaseOrder\Model\Validator\PunchoutValidator;
 
@@ -42,6 +43,30 @@ class PunchoutValidatorTest extends TestCase
         $result = $validator->validate($this->createMock(PunchoutValidatorContainerInterface::class));
 
         $this->assertTrue($result->isValid());
+    }
+
+    public function testSkipsAValidatorThatRunsOnlyOnAValidRequestOnceOneFailed(): void
+    {
+        $dependent = $this->createMock(RunsOnlyOnValidRequestInterface::class);
+        $dependent->expects($this->never())->method('validate');
+
+        $errors = $this->createValidator([$this->validator(['Authentication failed']), $dependent])
+            ->validate($this->createMock(PunchoutValidatorContainerInterface::class))
+            ->getErrors();
+
+        $this->assertSame(['Authentication failed'], array_map('strval', $errors));
+    }
+
+    public function testRunsAValidatorThatRunsOnlyOnAValidRequestWhenEveryEarlierOnePassed(): void
+    {
+        $dependent = $this->createMock(RunsOnlyOnValidRequestInterface::class);
+        $dependent->expects($this->once())->method('validate')->willReturn(new ValidationResult([__('Refused')]));
+
+        $errors = $this->createValidator([$this->validator([]), $dependent])
+            ->validate($this->createMock(PunchoutValidatorContainerInterface::class))
+            ->getErrors();
+
+        $this->assertSame(['Refused'], array_map('strval', $errors));
     }
 
     /**

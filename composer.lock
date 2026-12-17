@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6c5761d52aeb1c41e95a5e5995f86de5",
+    "content-hash": "6185e70909bd4ca4c91e121170e9e661",
     "packages": [
         {
             "name": "tradecentric/module-punchout",

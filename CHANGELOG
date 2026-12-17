@@ -1,5 +1,13 @@
 TradeCentric - Purchase Order
 ===========
+### Unreleased
+* CN-1644: A purchase order is refused unless every cart its lines name is a PunchOut cart of the website: created by a PunchOut create session (a punchout_quote row from Magento_PunchOut), in a store view of the order's website, and with none of the order's lines already ordered (a cart can still be ordered in parts; while Allow Reorder is on, ordered lines are accepted too).
+* CN-1644: A purchase order line is refused when the item it names belongs to another cart. An item that no longer exists is accepted, because placing an earlier order for part of a cart removes the cart's other items; the cart and buyer checks still apply.
+* CN-1644: The buyer organisation that sent the purchase order (its cXML From credential) must be the one whose PunchOut session created each cart. When the cart's PunchOut session carries no From credential (as with OCI buyers), the order is accepted and this is logged; a purchase order without one counts as a different buyer. Buyer organisations are compared, not individual users.
+* CN-1644: These checks have no settings. They run before any cart is loaded or changed and only on a request that passed authentication, so a refused order no longer leaves an empty cart behind. The error names no cart; the reason is logged in var/log/punchout-orders/ whatever the Logging setting.
+* CN-1644: Requires tradecentric/module-punchout 3.3.0 or later, released together with this version. Versions before 3.1.16 put an edited cart into a new quote that no PunchOut create session made, so its purchase order would be refused. A cart edited with such a version and not yet ordered when the store upgrades needs a new PunchOut session.
+* CN-1644: Developers: PunchoutValidatorContainerInterface has a new getItems() method. A custom implementation of that interface must add it.
+
 ### 3.1.0 (2026-12-15)
 * CN-1643: Purchase orders are refused for a store view that has no API key, or whose key cannot be decrypted. The request key is decoded as strict base64 and compared in constant time, and every authentication failure returns the same generic error.
 * CN-1643: New Enabled setting (Stores > Configuration > TradeCentric > Purchase Order > Authentication), off by default. On upgrade it is switched on at each scope where an API key is set (default, website or store view, including a key set in app/etc/env.php or app/etc/config.php), so every store view that has a key keeps receiving purchase orders.

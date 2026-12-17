@@ -30,4 +30,11 @@ interface PunchoutValidatorContainerInterface
      * @return string
      */
     public function getMode(): string;
+
+    /**
+     * The purchase order lines, for checks on the quotes their line references name.
+     *
+     * @return \Punchout2Go\PurchaseOrder\Api\PunchoutData\QuoteItemInterface[]
+     */
+    public function getItems(): array;
 }
